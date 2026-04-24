@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sentence Studio - Colourful Semantics</title>
+<style>
+:root {
+  --who:#ff8c42;      --who-l:#fff0e6;
+  --doing:#e6c000;    --doing-l:#fffbe0;
+  --what:#5ab84b;     --what-l:#eafbe6;
+  --when:#c68e5f;     --when-l:#f5ede4;
+  --where:#3d8ef0;    --where-l:#e3effe;
+  --why:#b967c7;      --why-l:#f5e6fa;
+  --how:#888;         --how-l:#f0f0f0;
+  --feeling:#ff6b9d;  --feeling-l:#ffe6f1;
+  --bg:#f0f2f8;
+  --panel:#fff;
+  --header:#6054d4;
+  --header2:#8b5cf6;
+  --radius:14px;
+  --shadow:0 2px 12px rgba(0,0,0,.09);
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI",system-ui,sans-serif}
+body{background:var(--bg);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── HEADER */
+header{
+  background:linear-gradient(135deg,var(--header),var(--header2));
+  color:#fff;padding:10px 18px;
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;gap:10px
+}
+header h1{font-size:1.15rem;font-weight:700;display:flex;align-items:center;gap:8px}
+.open-btn{
+  background:rgba(255,255,255,.22);border:none;color:#fff;
+  border-radius:20px;padding:7px 16px;font-weight:700;
+  cursor:pointer;font-size:.88rem;transition:.15s
+}
+.open-btn:hover{background:rgba(255,255,255,.35)}
+
+/* ── MAIN */
+.main{
+  flex:1;display:flex;flex-direction:column;
+  padding:10px 14px;gap:10px;overflow:hidden;
+  max-width:1300px;width:100%;margin:0 auto
+}
+
+/* ── SCENE */
+.scene{
+  background:var(--panel);border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  height:26vh;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;position:relative
+}
+.scene img{max-height:100%;max-width:100%;object-fit:contain;display:none;border-radius:10px}
+.scene-hint{color:#bbb;font-size:.9rem}
+
+/* ── STRIP */
+.strip{
+  display:flex;gap:8px;justify-content:center;
+  flex-shrink:0;flex-wrap:wrap;
+  min-height:100px;padding:4px 0;
+}
+.strip-empty-hint{
+  color:#bbb;font-size:.82rem;align-self:center;
+  font-style:italic
+}
+.slot{
+  flex:0 0 auto;width:110px;height:90px;
+  border:3px dashed;border-radius:var(--radius);
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:3px;
+  cursor:pointer;transition:.15s;position:relative;
+  overflow:hidden
+}
+.slot:hover{filter:brightness(.93)}
+/* drag-over highlight */
+.slot.drag-over{outline:3px solid #6054d4;outline-offset:2px}
+.slot-lbl{
+  font-size:.6rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.6px;
+  position:absolute;top:6px;left:0;right:0;text-align:center
+}
+.slot-tile{
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:2px;
+  width:calc(100% - 12px);border-radius:9px;
+  padding:4px 2px;margin-top:14px;
+  font-size:.72rem;font-weight:700;color:#fff;
+  word-break:break-word;text-align:center
+}
+.slot-tile .se{font-size:26px;line-height:1.1}
+
+/* slot colour themes */
+.slot[data-role=who]     {background:var(--who-l);   border-color:var(--who);   color:var(--who)}
+.slot[data-role=doing]   {background:var(--doing-l);  border-color:var(--doing);  color:var(--doing)}
+.slot[data-role=what]    {background:var(--what-l);   border-color:var(--what);   color:var(--what)}
+.slot[data-role=when]    {background:var(--when-l);   border-color:var(--when);   color:var(--when)}
+.slot[data-role=where]   {background:var(--where-l);  border-color:var(--where);  color:var(--where)}
+.slot[data-role=why]     {background:var(--why-l);    border-color:var(--why);    color:var(--why)}
+.slot[data-role=how]     {background:var(--how-l);    border-color:var(--how);    color:var(--how)}
+.slot[data-role=feeling] {background:var(--feeling-l);border-color:var(--feeling);color:var(--feeling)}
+.slot.correct  {border-style:solid;border-width:3px}
+.slot.wrong    {opacity:.5}
+
+/* teacher delete button on slot */
+.slot-del{
+  position:absolute;top:3px;right:4px;
+  background:rgba(0,0,0,.28);border:none;color:#fff;
+  width:17px;height:17px;border-radius:50%;font-size:9px;
+  cursor:pointer;opacity:0;transition:.12s;
+  display:flex;align-items:center;justify-content:center;
+  line-height:1;z-index:5
+}
+.slot:hover .slot-del{opacity:1}
+/* drag handle on slot (teacher mode) */
+.slot-drag{
+  position:absolute;top:3px;left:4px;
+  color:rgba(0,0,0,.25);font-size:11px;
+  cursor:grab;opacity:0;transition:.12s;
+  user-select:none;z-index:5;line-height:1;
+  padding:2px
+}
+.slot:hover .slot-drag{opacity:1}
+.slot.dragging{opacity:.4;cursor:grabbing}
+
+/* ── SENTENCE STRUCTURE in teacher panel */
+.struct-list{
+  display:flex;flex-direction:column;gap:5px;
+  min-height:32px
+}
+.struct-row{
+  display:flex;align-items:center;gap:6px;
+  padding:5px 8px;border-radius:9px;
+  font-size:.82rem;font-weight:700;color:#fff;
+  cursor:grab;user-select:none;transition:.12s
+}
+.struct-row:active{cursor:grabbing;opacity:.6}
+.struct-row.drag-over-row{outline:2px dashed #fff;outline-offset:1px}
+.struct-row-drag{opacity:.35;cursor:grabbing}
+.struct-row-handle{font-size:13px;opacity:.7;flex-shrink:0}
+.struct-row-label{flex:1}
+.struct-row-del{
+  background:rgba(0,0,0,.25);border:none;color:#fff;
+  width:18px;height:18px;border-radius:50%;font-size:10px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;transition:.12s
+}
+.struct-row-del:hover{background:rgba(0,0,0,.5)}
+.struct-add-row{
+  display:flex;gap:6px;align-items:center;margin-top:4px
+}
+.struct-add-row select{flex:1;padding:7px 8px;border:1.5px solid #e0e0e0;border-radius:9px;font-size:.82rem}
+.struct-add-row button{
+  padding:7px 13px;border-radius:9px;border:none;
+  background:var(--header);color:#fff;font-weight:700;
+  font-size:.82rem;cursor:pointer;white-space:nowrap
+}
+.struct-add-row button:hover{filter:brightness(.88)}
+
+/* ── CONTROLS */
+.controls{display:flex;justify-content:center;gap:10px;flex-shrink:0}
+.ctrl-btn{
+  padding:11px 28px;border-radius:30px;border:none;
+  font-weight:700;font-size:.95rem;cursor:pointer;transition:.15s
+}
+.ctrl-btn:hover{filter:brightness(.88);transform:scale(1.03)}
+.btn-check  {background:#5ab84b;color:#fff}
+.btn-speak  {background:#3d8ef0;color:#fff}
+.btn-clear  {background:#e05555;color:#fff}
+
+/* ── BANK */
+.bank{
+  background:var(--panel);border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  display:flex;flex-direction:column;flex:1;min-height:0
+}
+.tabs{
+  display:flex;gap:6px;padding:10px 12px 0;
+  overflow-x:auto;flex-shrink:0
+}
+.tab{
+  padding:6px 13px;border-radius:20px;border:none;
+  font-weight:700;font-size:.8rem;cursor:pointer;
+  opacity:.38;transition:.15s;white-space:nowrap
+}
+.tab:hover{opacity:.65}
+.tab.on{opacity:1;color:#fff}
+
+/* role-coloured tabs */
+.tab[data-role=who]     {background:var(--who-l);    color:var(--who)}
+.tab[data-role=doing]   {background:var(--doing-l);   color:var(--doing)}
+.tab[data-role=what]    {background:var(--what-l);    color:var(--what)}
+.tab[data-role=when]    {background:var(--when-l);    color:var(--when)}
+.tab[data-role=where]   {background:var(--where-l);   color:var(--where)}
+.tab[data-role=why]     {background:var(--why-l);     color:var(--why)}
+.tab[data-role=how]     {background:var(--how-l);     color:var(--how)}
+.tab[data-role=feeling] {background:var(--feeling-l); color:var(--feeling)}
+.tab.on[data-role=who]     {background:var(--who)}
+.tab.on[data-role=doing]   {background:var(--doing)}
+.tab.on[data-role=what]    {background:var(--what)}
+.tab.on[data-role=when]    {background:var(--when)}
+.tab.on[data-role=where]   {background:var(--where)}
+.tab.on[data-role=why]     {background:var(--why)}
+.tab.on[data-role=how]     {background:var(--how)}
+.tab.on[data-role=feeling] {background:var(--feeling)}
+
+/* Show All tab — purple/header colour */
+.tab[data-role=all]{
+  background:linear-gradient(135deg,var(--header),var(--header2));
+  color:#fff;opacity:.45
+}
+.tab.on[data-role=all]{
+  background:linear-gradient(135deg,var(--header),var(--header2));
+  color:#fff;opacity:1
+}
+
+/* ── GRID */
+.grid{
+  flex:1;display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(95px,1fr));
+  gap:10px;padding:12px;overflow-y:auto
+}
+
+/* ── SHOW-ALL grouped layout */
+.role-section{
+  grid-column:1/-1;
+  display:flex;flex-direction:column;gap:8px
+}
+.role-section-header{
+  display:flex;align-items:center;gap:8px;
+  padding:4px 6px;border-radius:8px;
+  font-size:.72rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.7px;
+  color:#fff
+}
+.role-section-tiles{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(95px,1fr));
+  gap:10px
+}
+
+.tile{
+  aspect-ratio:1;border-radius:12px;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  gap:3px;font-weight:700;font-size:.75rem;
+  color:#fff;cursor:pointer;transition:.15s;
+  text-align:center;padding:6px;word-break:break-word;
+  position:relative
+}
+.tile:hover{transform:scale(1.07);filter:brightness(.88)}
+.tile .te{font-size:30px;line-height:1.15}
+.tile.placed{opacity:.45;cursor:default}
+.tile.placed:hover{transform:none;filter:none}
+.tile .del{
+  position:absolute;top:3px;right:4px;
+  background:rgba(0,0,0,.3);border:none;color:#fff;
+  width:16px;height:16px;border-radius:50%;font-size:10px;
+  cursor:pointer;opacity:0;transition:.12s;
+  display:flex;align-items:center;justify-content:center
+}
+.tile:hover .del{opacity:1}
+.empty-msg{
+  grid-column:1/-1;color:#ccc;
+  font-size:.85rem;text-align:center;padding:20px
+}
+
+/* ── TEACHER PANEL */
+.panel{
+  position:fixed;right:0;top:0;bottom:0;width:320px;
+  background:var(--panel);
+  transform:translateX(100%);transition:.28s;
+  z-index:30;box-shadow:-4px 0 24px rgba(0,0,0,.13);
+  display:flex;flex-direction:column
+}
+.panel.open{transform:translateX(0)}
+.panel-hd{
+  background:linear-gradient(135deg,var(--header),var(--header2));
+  color:#fff;padding:13px 16px;font-weight:700;font-size:1rem;
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0
+}
+.panel-hd button{
+  background:rgba(255,255,255,.2);border:none;color:#fff;
+  width:26px;height:26px;border-radius:50%;cursor:pointer;
+  font-size:.95rem;display:flex;align-items:center;justify-content:center
+}
+.panel-body{
+  flex:1;overflow-y:auto;padding:14px;
+  display:flex;flex-direction:column;gap:12px
+}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:.72rem;font-weight:800;text-transform:uppercase;
+  letter-spacing:.5px;color:#666}
+.field input,.field select{
+  padding:9px 11px;border:1.5px solid #e0e0e0;border-radius:9px;
+  font-size:.9rem;outline:none;transition:.15s;width:100%
+}
+.field input:focus,.field select:focus{border-color:var(--header)}
+.sep{border:none;border-top:1px solid #eee;margin:2px 0}
+
+/* EMOJI GRID IN PANEL */
+.epick{
+  display:grid;grid-template-columns:repeat(6,1fr);
+  gap:5px;max-height:190px;overflow-y:auto;
+  border:1.5px solid #e8e8e8;border-radius:10px;padding:7px;
+  background:#fafafa
+}
+.epick span{
+  font-size:22px;text-align:center;cursor:pointer;
+  border-radius:6px;padding:3px;transition:.1s;display:block
+}
+.epick span:hover{background:#ececec}
+.epick span.sel{background:var(--header);outline:2px solid var(--header2)}
+
+/* PREVIEW TILE */
+.preview-wrap{display:flex;gap:10px;align-items:center}
+.prev-tile{
+  width:70px;height:70px;border-radius:11px;flex-shrink:0;
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:2px;font-weight:700;
+  font-size:.72rem;color:#fff;word-break:break-word;text-align:center
+}
+.prev-tile .pe{font-size:24px}
+.prev-info{font-size:.78rem;color:#777;line-height:1.5}
+
+.add-btn{
+  padding:13px;border-radius:11px;border:none;
+  background:linear-gradient(135deg,var(--header),var(--header2));
+  color:#fff;font-weight:800;font-size:.95rem;
+  cursor:pointer;transition:.18s;width:100%
+}
+.add-btn:hover{filter:brightness(.88)}
+.add-btn:disabled{opacity:.35;cursor:not-allowed;filter:none}
+
+.lib-status{font-size:.73rem;color:#888;margin-top:3px}
+
+/* TOAST */
+.toast{
+  position:fixed;bottom:18px;left:50%;
+  transform:translateX(-50%) translateY(60px);
+  background:#222;color:#fff;padding:9px 20px;
+  border-radius:20px;font-size:.83rem;font-weight:600;
+  transition:.3s;opacity:0;z-index:99;pointer-events:none
+}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎨 Sentence Studio</h1>
+  <button class="open-btn" onclick="openPanel()">⚙ Teacher Setup</button>
+</header>
+
+<div class="main">
+  <div class="scene">
+    <img id="sceneImg" alt="scene">
+    <div class="scene-hint" id="sceneHint">📸 Upload a scene image in Teacher Setup</div>
+  </div>
+
+  <div class="strip" id="strip"></div>
+
+  <div class="controls">
+    <button class="ctrl-btn btn-check" onclick="doCheck()">✓ Check</button>
+    <button class="ctrl-btn btn-speak" onclick="doSpeak()">🔊 Speak</button>
+    <button class="ctrl-btn btn-clear" onclick="doClear()">✕ Clear All</button>
+  </div>
+
+  <div class="bank">
+    <div class="tabs" id="tabs"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+</div>
+
+<!-- TEACHER PANEL -->
+<div class="panel" id="panel">
+  <div class="panel-hd">
+    <span>⚙ Teacher Setup</span>
+    <button onclick="closePanel()">✕</button>
+  </div>
+  <div class="panel-body">
+
+    <div class="field">
+      <label>Scene Image</label>
+      <input type="file" accept="image/*" onchange="loadScene(event)">
+    </div>
+
+    <hr class="sep">
+
+    <div class="field">
+      <label>Emoji Library (.txt)</label>
+      <input type="file" accept=".txt" onchange="loadLib(event)">
+      <div class="lib-status" id="libStatus">No library loaded — using built-in set</div>
+    </div>
+
+    <hr class="sep">
+
+    <!-- SENTENCE STRUCTURE BUILDER -->
+    <div class="field">
+      <label>Sentence Structure</label>
+      <div class="struct-list" id="structList"></div>
+      <div class="struct-add-row">
+        <select id="structRoleSelect">
+          <option value="who">🟠 Who</option>
+          <option value="doing">🟡 Doing What</option>
+          <option value="what">🟢 What</option>
+          <option value="when">🟤 When</option>
+          <option value="where">🔵 Where</option>
+          <option value="why">🟣 Why</option>
+          <option value="how">⚫ How</option>
+          <option value="feeling">🩷 How Feeling</option>
+        </select>
+        <button onclick="addStructSlot()">＋ Add Slot</button>
+      </div>
+    </div>
+
+    <hr class="sep">
+
+    <div class="field">
+      <label>Add New Word</label>
+      <input id="wordIn" placeholder="e.g., 'is eating'" onkeydown="if(event.key==='Enter')doAdd()">
+    </div>
+
+    <div class="field">
+      <label>Role</label>
+      <select id="roleIn" onchange="refreshPreview()">
+        <option value="who">🟠 Who</option>
+        <option value="doing">🟡 Doing What (Verb)</option>
+        <option value="what">🟢 What</option>
+        <option value="when">🟤 When</option>
+        <option value="where">🔵 Where</option>
+        <option value="why">🟣 Why</option>
+        <option value="how">⚫ How</option>
+        <option value="feeling">🩷 How Feeling</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Choose Emoji</label>
+      <input id="emojiSearch" placeholder="search…" oninput="filterEmojis(this.value); document.getElementById('wordIn').value=this.value; refreshPreview();" style="margin-bottom:6px">
+      <div class="epick" id="epick"></div>
+    </div>
+
+    <div class="field">
+      <label>Preview</label>
+      <div class="preview-wrap">
+        <div class="prev-tile" id="prevTile">
+          <span class="pe" id="prevEmoji">❓</span>
+          <span id="prevWord">word</span>
+        </div>
+        <div class="prev-info" id="prevInfo">Select an emoji and enter a word</div>
+      </div>
+    </div>
+
+    <button class="add-btn" id="addBtn" onclick="doAdd()">+ Add to Bank</button>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/*
+   DATA
+*/
+const ROLES = ["who","doing","what","when","where","why","how","feeling"];
+const LABEL = {
+  who:"Who", doing:"Doing What", what:"What",
+  when:"When", where:"Where", why:"Why",
+  how:"How", feeling:"How Feeling"
+};
+const COLOR = {
+  who:"#ff8c42", doing:"#e6c000", what:"#5ab84b",
+  when:"#c68e5f", where:"#3d8ef0", why:"#b967c7",
+  how:"#888888", feeling:"#ff6b9d"
+};
+
+// Built-in fallback emoji library
+let LIB = [
+  {emoji:"👦",role:"who",  keywords:["boy","son"]},
+  {emoji:"👧",role:"who",  keywords:["girl","daughter"]},
+  {emoji:"👨",role:"who",  keywords:["man","dad"]},
+  {emoji:"👩",role:"who",  keywords:["woman","mum"]},
+  {emoji:"👶",role:"who",  keywords:["baby"]},
+  {emoji:"🧑",role:"who",  keywords:["person","child"]},
+  {emoji:"🏃",role:"doing",keywords:["run","running"]},
+  {emoji:"🚶",role:"doing",keywords:["walk","walking"]},
+  {emoji:"📖",role:"doing",keywords:["read","reading"]},
+  {emoji:"🍽️",role:"doing",keywords:["eat","eating"]},
+  {emoji:"💤",role:"doing",keywords:["sleep","sleeping"]},
+  {emoji:"🎵",role:"doing",keywords:["sing","singing"]},
+  {emoji:"🍎",role:"what", keywords:["apple","fruit"]},
+  {emoji:"⚽",role:"what", keywords:["ball","football"]},
+  {emoji:"🎒",role:"what", keywords:["bag","school"]},
+  {emoji:"📚",role:"what", keywords:["book","books"]},
+  {emoji:"🏠",role:"where",keywords:["home","house"]},
+  {emoji:"🏫",role:"where",keywords:["school"]},
+  {emoji:"🌳",role:"where",keywords:["park","outside"]},
+  {emoji:"☀️",role:"when", keywords:["day","morning"]},
+  {emoji:"🌙",role:"when", keywords:["night","evening"]},
+  {emoji:"📅",role:"when", keywords:["today","date"]},
+  {emoji:"😊",role:"feeling",keywords:["happy","good"]},
+  {emoji:"😢",role:"feeling",keywords:["sad","upset"]},
+  {emoji:"😡",role:"feeling",keywords:["angry","cross"]},
+  {emoji:"💪",role:"how",  keywords:["fast","hard","strong"]},
+  {emoji:"🐢",role:"how",  keywords:["slow","slowly"]},
+  {emoji:"❓",role:"why",  keywords:["because","reason"]},
+];
+
+let tiles       = [];     // { id, emoji, role, word }
+// NEW: stripSlots is an ordered array of slot definitions
+// Each: { slotId, role, tileId|null }
+let stripSlots  = [
+  { slotId:"s1", role:"who",   tileId:null },
+  { slotId:"s2", role:"doing", tileId:null },
+  { slotId:"s3", role:"what",  tileId:null },
+];
+let activeTab   = "who";
+let showAll     = false;
+let teacherOpen = false;
+let chosenEmoji = null;
+let idSeq       = 0;
+let slotSeq     = 10; // for generating new slot IDs
+
+// drag state for strip slots (teacher reordering)
+let dragSlotId  = null;
+// drag state for struct rows in panel
+let dragStructIdx = null;
+
+/*
+   INIT
+*/
+buildStrip();
+buildStructList();
+buildTabs();
+renderGrid();
+buildPicker(LIB);
+
+/* ══════════════════════════════════════════
+   SENTENCE STRUCTURE (Teacher Panel)
+   ══════════════════════════════════════════ */
+
+function addStructSlot(){
+  const role = document.getElementById("structRoleSelect").value;
+  stripSlots.push({ slotId:"s"+(++slotSeq), role, tileId:null });
+  buildStrip();
+  buildStructList();
+  toast("Added " + LABEL[role] + " slot");
+}
+
+function removeStructSlot(slotId){
+  stripSlots = stripSlots.filter(s => s.slotId !== slotId);
+  buildStrip();
+  buildStructList();
+}
+
+function buildStructList(){
+  const el = document.getElementById("structList");
+  if(!el) return;
+  el.innerHTML = "";
+
+  if(!stripSlots.length){
+    el.innerHTML = `<div style="color:#bbb;font-size:.8rem;font-style:italic;padding:4px">No slots — add one below</div>`;
+    return;
+  }
+
+  stripSlots.forEach((s, idx) => {
+    const row = document.createElement("div");
+    row.className = "struct-row";
+    row.style.background = COLOR[s.role];
+    row.draggable = true;
+    row.dataset.idx = idx;
+
+    row.innerHTML = `
+      <span class="struct-row-handle">⠿</span>
+      <span class="struct-row-label">${LABEL[s.role]}${s.tileId ? ' ✓' : ''}</span>
+      <button class="struct-row-del" onclick="removeStructSlot('${s.slotId}')" title="Remove slot">✕</button>`;
+
+    // drag events for reordering
+    row.addEventListener("dragstart", e => {
+      dragStructIdx = idx;
+      row.classList.add("struct-row-drag");
+      e.dataTransfer.effectAllowed = "move";
+    });
+    row.addEventListener("dragend", () => {
+      row.classList.remove("struct-row-drag");
+      document.querySelectorAll(".struct-row").forEach(r => r.classList.remove("drag-over-row"));
+    });
+    row.addEventListener("dragover", e => {
+      e.preventDefault();
+      document.querySelectorAll(".struct-row").forEach(r => r.classList.remove("drag-over-row"));
+      row.classList.add("drag-over-row");
+    });
+    row.addEventListener("drop", e => {
+      e.preventDefault();
+      row.classList.remove("drag-over-row");
+      if(dragStructIdx === null || dragStructIdx === idx) return;
+      const moved = stripSlots.splice(dragStructIdx, 1)[0];
+      stripSlots.splice(idx, 0, moved);
+      dragStructIdx = null;
+      buildStrip();
+      buildStructList();
+    });
+
+    el.appendChild(row);
+  });
+}
+
+/* ══════════════════════════════════════════
+   STRIP — dynamic, driven by stripSlots[]
+   ══════════════════════════════════════════ */
+
+function buildStrip(){
+  const el = document.getElementById("strip");
+  el.innerHTML = "";
+
+  if(!stripSlots.length){
+    el.innerHTML = `<div class="strip-empty-hint">Add slots in Teacher Setup ⚙</div>`;
+    return;
+  }
+
+  stripSlots.forEach(s => {
+    const d = document.createElement("div");
+    d.className = "slot";
+    d.dataset.role  = s.role;
+    d.dataset.slotid = s.slotId;
+
+    const tile = s.tileId ? tiles.find(t => t.id === s.tileId) : null;
+
+    if(tile){
+      const correct = tile.role === s.role;
+      d.classList.add("filled");
+      d.classList.toggle("correct", correct);
+      d.classList.toggle("wrong", !correct);
+      d.innerHTML = `
+        ${teacherOpen ? `<span class="slot-drag" title="Drag to reorder">⠿</span>` : ""}
+        ${teacherOpen ? `<button class="slot-del" onclick="removeStripSlotClick(event,'${s.slotId}')" title="Remove this slot">✕</button>` : ""}
+        <div class="slot-lbl">${LABEL[s.role]}</div>
+        <div class="slot-tile" style="background:${COLOR[tile.role]}">
+          <div class="se">${tile.emoji}</div>
+          <div>${tile.word}</div>
+        </div>`;
+      d.onclick = (e) => {
+        if(e.target.classList.contains("slot-del") || e.target.classList.contains("slot-drag")) return;
+        clearStripSlot(s.slotId);
+      };
+    } else {
+      d.innerHTML = `
+        ${teacherOpen ? `<span class="slot-drag" title="Drag to reorder">⠿</span>` : ""}
+        ${teacherOpen ? `<button class="slot-del" onclick="removeStripSlotClick(event,'${s.slotId}')" title="Remove this slot">✕</button>` : ""}
+        <div class="slot-lbl">${LABEL[s.role]}</div>`;
+      d.onclick = (e) => {
+        if(e.target.classList.contains("slot-del") || e.target.classList.contains("slot-drag")) return;
+        // no-op if empty (student just sees empty slot)
+      };
+    }
+
+    // drag-to-reorder strip slots (teacher mode only)
+    if(teacherOpen){
+      const handle = d.querySelector(".slot-drag");
+      if(handle){
+        handle.addEventListener("mousedown", () => { d.draggable = true; });
+        handle.addEventListener("mouseup",   () => { d.draggable = false; });
+      }
+      d.draggable = false; // only drag via handle
+      d.addEventListener("dragstart", e => {
+        dragSlotId = s.slotId;
+        d.classList.add("dragging");
+        e.dataTransfer.effectAllowed = "move";
+      });
+      d.addEventListener("dragend", () => {
+        d.draggable = false;
+        d.classList.remove("dragging");
+        document.querySelectorAll(".slot").forEach(sl => sl.classList.remove("drag-over"));
+      });
+      d.addEventListener("dragover", e => {
+        e.preventDefault();
+        document.querySelectorAll(".slot").forEach(sl => sl.classList.remove("drag-over"));
+        d.classList.add("drag-over");
+      });
+      d.addEventListener("drop", e => {
+        e.preventDefault();
+        d.classList.remove("drag-over");
+        if(!dragSlotId || dragSlotId === s.slotId) return;
+        const fromIdx = stripSlots.findIndex(x => x.slotId === dragSlotId);
+        const toIdx   = stripSlots.findIndex(x => x.slotId === s.slotId);
+        if(fromIdx < 0 || toIdx < 0) return;
+        const moved = stripSlots.splice(fromIdx, 1)[0];
+        stripSlots.splice(toIdx, 0, moved);
+        dragSlotId = null;
+        buildStrip();
+        buildStructList();
+      });
+    }
+
+    el.appendChild(d);
+  });
+}
+
+function removeStripSlotClick(e, slotId){
+  e.stopPropagation();
+  removeStructSlot(slotId);
+}
+
+/* ── FIX: fill a slot — finds the first empty slot matching this tile's role */
+function fillSlot(tile){
+  const role = tile.role;
+
+  // Find first empty slot of matching role
+  let target = stripSlots.find(s => s.role === role && !s.tileId);
+
+  // If none empty, find first filled slot of matching role and swap
+  if(!target) target = stripSlots.find(s => s.role === role);
+
+  // Fallback: first empty slot of any role
+  if(!target) target = stripSlots.find(s => !s.tileId);
+
+  if(!target){ toast("All slots full — tap a slot to clear it"); return; }
+
+  // Clear any other slot that already has this tile
+  stripSlots.forEach(s => { if(s.tileId === tile.id) s.tileId = null; });
+
+  target.tileId = tile.id;
+  buildStrip();
+  renderGrid();
+}
+
+function clearStripSlot(slotId){
+  const s = stripSlots.find(x => x.slotId === slotId);
+  if(s) s.tileId = null;
+  buildStrip();
+  renderGrid();
+}
+
+/*
+   TABS  — includes "Show All" tab
+*/
+function buildTabs(){
+  const el = document.getElementById("tabs");
+  el.innerHTML = "";
+
+  // Show All tab first
+  const allBtn = document.createElement("button");
+  allBtn.className = "tab" + (showAll ? " on" : "");
+  allBtn.dataset.role = "all";
+  allBtn.textContent = "👁 Show All";
+  allBtn.onclick = () => {
+    showAll = true;
+    activeTab = "all";
+    buildTabs();
+    renderGrid();
+  };
+  el.appendChild(allBtn);
+
+  // Role tabs
+  ROLES.forEach(r => {
+    const b = document.createElement("button");
+    b.className = "tab" + (!showAll && r === activeTab ? " on" : "");
+    b.dataset.role = r;
+    const n = tiles.filter(t => t.role === r).length;
+    b.textContent = LABEL[r] + (n ? ` (${n})` : "");
+    b.onclick = () => {
+      showAll = false;
+      activeTab = r;
+      buildTabs();
+      renderGrid();
+    };
+    el.appendChild(b);
+  });
+}
+
+/*
+   GRID — normal single-role view OR grouped Show All view
+*/
+function renderGrid(){
+  const el = document.getElementById("grid");
+  el.innerHTML = "";
+
+  if(showAll){
+    renderGridAll(el);
+  } else {
+    renderGridRole(el, activeTab);
+  }
+}
+
+/* Render a single role's tiles */
+function renderGridRole(el, role){
+  const list = tiles.filter(t => t.role === role);
+  if(!list.length){
+    el.innerHTML = `<div class="empty-msg">No tiles yet for "${LABEL[role]}"<br>Add some in Teacher Setup ⚙</div>`;
+    return;
+  }
+  list.forEach(t => appendTile(el, t));
+}
+
+/* Render all roles grouped with colour section headers */
+function renderGridAll(el){
+  let anyTiles = false;
+  ROLES.forEach(r => {
+    const list = tiles.filter(t => t.role === r);
+    if(!list.length) return;
+    anyTiles = true;
+
+    const section = document.createElement("div");
+    section.className = "role-section";
+
+    const hdr = document.createElement("div");
+    hdr.className = "role-section-header";
+    hdr.style.background = COLOR[r];
+    hdr.textContent = LABEL[r] + ` (${list.length})`;
+    section.appendChild(hdr);
+
+    const tilesRow = document.createElement("div");
+    tilesRow.className = "role-section-tiles";
+    list.forEach(t => appendTile(tilesRow, t));
+    section.appendChild(tilesRow);
+
+    el.appendChild(section);
+  });
+
+  if(!anyTiles){
+    el.innerHTML = `<div class="empty-msg">No tiles yet — add some in Teacher Setup ⚙</div>`;
+  }
+}
+
+/* Create and append a single tile element */
+function appendTile(container, t){
+  const isPlaced = stripSlots.some(s => s.tileId === t.id);
+  const d = document.createElement("div");
+  d.className = "tile" + (isPlaced ? " placed" : "");
+  d.style.background = COLOR[t.role];
+  d.innerHTML = `
+    <div class="te">${t.emoji}</div>
+    <div>${t.word}</div>
+    <button class="del" onclick="deleteTile(event,'${t.id}')">✕</button>`;
+  if(!isPlaced) d.onclick = () => fillSlot(t);
+  container.appendChild(d);
+}
+
+function deleteTile(ev, id){
+  ev.stopPropagation();
+  // Remove from any slot
+  stripSlots.forEach(s => { if(s.tileId === id) s.tileId = null; });
+  tiles = tiles.filter(t => t.id !== id);
+  buildStrip();
+  buildTabs();
+  renderGrid();
+}
+
+/*
+   TEACHER PANEL open/close
+*/
+function openPanel(){
+  teacherOpen = true;
+  document.getElementById("panel").classList.add("open");
+  buildStrip(); // re-render with teacher controls visible
+  buildStructList();
+  if(!showAll){
+    showAll = true;
+    activeTab = "all";
+    buildTabs();
+    renderGrid();
+  }
+}
+
+function closePanel(){
+  teacherOpen = false;
+  document.getElementById("panel").classList.remove("open");
+  buildStrip(); // re-render without teacher controls
+  if(showAll){
+    showAll = false;
+    activeTab = "who";
+    buildTabs();
+    renderGrid();
+  }
+}
+
+/*
+   CONTROLS
+*/
+function doCheck(){
+  const filled = stripSlots.filter(s => s.tileId);
+  if(!filled.length){ toast("Place some tiles first!"); return; }
+  let ok = 0;
+  filled.forEach(s => {
+    const t = tiles.find(x => x.id === s.tileId);
+    if(t && t.role === s.role) ok++;
+  });
+  if(ok === filled.length) toast(`🎉 Amazing! All ${ok} tiles correct!`);
+  else toast(`${ok} of ${filled.length} correct — keep going!`);
+}
+
+function doSpeak(){
+  const words = stripSlots
+    .filter(s => s.tileId)
+    .map(s => { const t = tiles.find(x => x.id === s.tileId); return t ? t.word : ""; })
+    .filter(Boolean);
+  if(!words.length){ toast("Place some tiles first!"); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(words.join(" "));
+  u.lang = "en-GB";
+  speechSynthesis.speak(u);
+}
+
+function doClear(){
+  stripSlots.forEach(s => s.tileId = null);
+  buildStrip();
+  renderGrid();
+}
+
+/*
+   SCENE LOADER
+*/
+function loadScene(ev){
+  const img = document.getElementById("sceneImg");
+  img.src = URL.createObjectURL(ev.target.files[0]);
+  img.style.display = "block";
+  document.getElementById("sceneHint").style.display = "none";
+}
+
+/* ── LIBRARY LOADER */
+function loadLib(ev){
+  const reader = new FileReader();
+  reader.onload = function(){
+    const raw = reader.result.replace(/\r/g, "");
+    const status = document.getElementById("libStatus");
+
+    const lines = raw.split("\n")
+      .map(l => l.trim())
+      .filter(l => l.startsWith("{") && l.endsWith("}"));
+
+    const parsed = [];
+    for(const line of lines){
+      try {
+        const obj = (new Function("return " + line))();
+        if(obj && typeof obj.emoji === "string" && obj.role){
+          parsed.push({ emoji: obj.emoji, role: obj.role, keywords: obj.keywords || [] });
+        }
+      } catch(e){ /* skip bad lines */ }
+    }
+
+    if(parsed.length > 0){
+      const seen = new Set();
+      LIB = parsed.filter(o => {
+        const k = o.emoji + o.role;
+        if(seen.has(k)) return false;
+        seen.add(k); return true;
+      });
+      status.textContent = "✅ " + LIB.length + " emojis loaded";
+      status.style.color = "#2a7a00";
+      document.getElementById("emojiSearch").value = "";
+      buildPicker(LIB);
+      toast("✅ Emoji library loaded: " + LIB.length + " emojis");
+    } else {
+      status.textContent = "❌ Couldn't read file (" + lines.length + " lines found)";
+      status.style.color = "#c00";
+      toast("❌ Couldn't parse emoji library");
+    }
+  };
+  reader.readAsText(ev.target.files[0]);
+}
+
+/* ── EMOJI PICKER */
+function buildPicker(list){
+  const el = document.getElementById("epick");
+  el.innerHTML = "";
+  if(!list.length){
+    el.innerHTML = "<span style='font-size:.8rem;color:#aaa;grid-column:1/-1'>No emojis</span>";
+    return;
+  }
+  list.forEach(item => {
+    const s = document.createElement("span");
+    s.textContent = item.emoji;
+    s.title = (item.keywords || []).join(", ");
+    s.onclick = () => selectEmoji(item.emoji, item.role, s);
+    el.appendChild(s);
+  });
+}
+
+function filterEmojis(q){
+  q = q.toLowerCase().trim();
+  if(!q){ buildPicker(LIB); return; }
+  buildPicker(LIB.filter(o =>
+    o.emoji.includes(q) ||
+    (o.role && o.role.includes(q)) ||
+    (o.keywords && o.keywords.some(k => k.toLowerCase().includes(q)))
+  ));
+  if(chosenEmoji){
+    document.querySelectorAll("#epick span").forEach(s => {
+      if(s.textContent === chosenEmoji) s.classList.add("sel");
+    });
+  }
+}
+
+function selectEmoji(emoji, suggestedRole, el){
+  chosenEmoji = emoji;
+  document.querySelectorAll("#epick span").forEach(s => s.classList.remove("sel"));
+  el.classList.add("sel");
+  const roleIn = document.getElementById("roleIn");
+  if(suggestedRole && ROLES.includes(suggestedRole)) roleIn.value = suggestedRole;
+  refreshPreview();
+}
+
+function refreshPreview(){
+  const word  = document.getElementById("wordIn").value.trim() || "word";
+  const role  = document.getElementById("roleIn").value;
+  const emoji = chosenEmoji || "❓";
+  const tile  = document.getElementById("prevTile");
+  const pe    = document.getElementById("prevEmoji");
+  const pw    = document.getElementById("prevWord");
+  const info  = document.getElementById("prevInfo");
+  tile.style.background = chosenEmoji ? COLOR[role] : "#ddd";
+  pe.textContent = emoji;
+  pw.textContent = word;
+  info.textContent = chosenEmoji
+    ? `Role: ${LABEL[role]}`
+    : "Select an emoji above";
+}
+
+document.getElementById("wordIn").addEventListener("input", function(){
+  refreshPreview();
+  const emojiSearch = document.getElementById("emojiSearch");
+  emojiSearch.value = this.value;
+  filterEmojis(this.value);
+});
+
+/* ── ADD TILE */
+function doAdd(){
+  const word  = document.getElementById("wordIn").value.trim();
+  const role  = document.getElementById("roleIn").value;
+  if(!chosenEmoji){ toast("Pick an emoji first!"); return; }
+  if(!word)        { toast("Enter a word or phrase!"); return; }
+  const roleCount = tiles.filter(t=>t.role===role).length;
+  if(roleCount >= 8){
+    toast("Max 8 tiles per role reached"); return;
+  }
+  if(roleCount === 6){
+    toast("⚠️ 2 more tiles allowed for " + LABEL[role]);
+  }
+  tiles.push({ id:"t"+(++idSeq), emoji:chosenEmoji, role, word });
+  document.getElementById("wordIn").value = "";
+  chosenEmoji = null;
+  document.querySelectorAll("#epick span").forEach(s=>s.classList.remove("sel"));
+  refreshPreview();
+  if(!showAll){
+    showAll = true;
+    activeTab = "all";
+  }
+  buildTabs();
+  renderGrid();
+  toast("Added: " + word + " to " + LABEL[role]);
+}
+
+/*
+   TOAST
+*/
+let toastTimer;
+function toast(msg){
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2800);
+}
+</script>
+</body>
+</html>
